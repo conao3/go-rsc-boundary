@@ -1,4 +1,12 @@
-# go-rsc-boundary
+<p align="center"><img src="docs/assets/banner.png" alt="go-rsc-boundary: Finds React Server Component boundary mistakes and prints them in grep format" width="880"></p>
+
+<p align="center"><strong>Finds React Server Component boundary mistakes and prints them in grep format</strong></p>
+
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/go-rsc-boundary" alt="License"></a> <a href="https://github.com/conao3/go-rsc-boundary/stargazers"><img src="https://img.shields.io/github/stars/conao3/go-rsc-boundary?style=flat" alt="GitHub stars"></a></p>
+
+<p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
+
+<h1>go-rsc-boundary</h1>
 
 A command-line tool that detects React Server Components (RSC) boundary violations and reports them in grep-compatible format.
 
