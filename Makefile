@@ -8,7 +8,7 @@ install:
 
 .PHONY: test
 test:
-	@./go-rsc-boundary -path testdata
+	go test ./...
 
 .PHONY: clean
 clean:

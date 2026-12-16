@@ -8,20 +8,20 @@
 
 <h1>go-rsc-boundary</h1>
 
-A command-line tool that detects React Server Components (RSC) boundary violations and reports them in grep-compatible format.
+A command-line tool that locates JSX uses of components imported directly from modules marked with `'use client'`. It reports those boundary locations in grep-compatible format.
 
 Inspired by [boundary.nvim](https://github.com/Kenzo-Wada/boundary.nvim).
 
 ## Overview
 
-When building applications with React Server Components, mixing server and client code can lead to subtle bugs. This tool scans your codebase to find where client components (those with `'use client'`) are being used, outputting results in a format that integrates seamlessly with editors and CI pipelines.
+A Server Component can legitimately render a Client Component, so a finding is a boundary location, not necessarily a React error. Use the results to inspect boundaries in an editor or enforce your project's own policy in CI.
 
 ## Features
 
-- Detects `'use client'` directive declarations
+- Detects `'use client'` in a module's leading directives, after comments or other directives
 - Finds JSX usages of client components
 - Outputs grep-compatible format (`filename:line:content`)
-- Handles default, named, and aliased imports
+- Handles default, named, renamed, and namespace imports; ignores type-only bindings
 - Resolves directory imports to index files
 - Supports path aliases from tsconfig.json and jsconfig.json
 
@@ -67,9 +67,17 @@ Enable verbose output:
 go-rsc-boundary -v
 ```
 
+Make findings fail a CI check without changing the output:
+
+```bash
+go-rsc-boundary -path ./src -fail-on-findings
+```
+
+Findings alone do not change the default exit status of 0. With `-fail-on-findings`, the command exits 1 if it reports any findings and 0 otherwise. Walk and output errors exit 1 regardless of the flag, and invalid flags exit 2. Individual unreadable source files are skipped; use `-v` for warnings.
+
 ## Output Format
 
-Results are printed in grep format for easy integration with editors and tools:
+Results are printed once per matching line in grep format for easy integration with editors and tools:
 
 ```
 path/to/file.tsx:15:      <Button />
@@ -107,16 +115,14 @@ export default function Page() {
 Running `go-rsc-boundary` outputs:
 
 ```
-app/page.tsx:6:      <Button />
+app/page.tsx:7:      <Button />
 ```
+
+If a client module exports a named `Button`, `import * as UI from './ui'` lets the scanner report `<UI.Button />`.
 
 ## Path Aliases
 
-The tool automatically reads path aliases from your project configuration:
-
-- tsconfig.json
-- jsconfig.json
-- tsconfig.base.json
+The tool looks for the nearest ancestor configuration, checking `tsconfig.json`, `jsconfig.json`, and `tsconfig.base.json` in that order within each directory. It accepts JSON comments and trailing commas. Aliases use `baseUrl`, or the configuration's directory when `baseUrl` is omitted. Exact aliases win over wildcard aliases; the longest matching wildcard prefix wins, with alphabetical order breaking ties. Targets for a matching alias are tried in the order listed, and the first resolved file wins.
 
 Example configuration:
 
@@ -132,13 +138,21 @@ Example configuration:
 }
 ```
 
+## Scope
+
+The scanner uses lightweight syntax matching rather than running the TypeScript
+compiler. It does not follow re-exports, load packages, resolve configuration
+`extends`, or analyze the whole server/client dependency graph. Some constructs
+(such as JSX inside template interpolations or JSX-like TypeScript expressions)
+may be missed or reported imprecisely.
+
 ## Configuration Defaults
 
 | Setting | Default Value |
 |---------|---------------|
 | Directives | `'use client'`, `"use client"` |
 | Extensions | .tsx, .ts, .jsx, .js |
-| Max Read Bytes | 4096 |
+| Bytes checked for a directive in each imported file | 4096 |
 
 ## Skipped Directories
 
@@ -148,6 +162,10 @@ The following directories are automatically ignored during scans:
 - .git
 - dist
 - build
+
+## Development
+
+Run the offline test suite with `go test ./...` (or `make test`).
 
 ## License
 
