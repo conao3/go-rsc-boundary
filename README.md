@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/banner.png" alt="go-rsc-boundary: Finds React Server Component boundary mistakes and prints them in grep format" width="880"></p>
+<p align="center"><img src="docs/assets/banner.png" alt="rsc-boundary: Finds React Server Component boundary mistakes and prints them in grep format" width="880"></p>
 
 <p align="center"><strong>Finds React Server Component boundary mistakes and prints them in grep format</strong></p>
 
@@ -6,7 +6,7 @@
 
 <p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
 
-<h1>go-rsc-boundary</h1>
+<h1>rsc-boundary</h1>
 
 A command-line tool that locates JSX uses of components imported directly from modules marked with `'use client'`. It reports those boundary locations in grep-compatible format.
 
