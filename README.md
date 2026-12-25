@@ -22,7 +22,7 @@ A Server Component can legitimately render a Client Component, so a finding is a
 - Finds JSX usages of client components
 - Outputs grep-compatible format (`filename:line:content`)
 - Handles default, named, renamed, and namespace imports; ignores type-only bindings
-- Resolves directory imports to index files
+- Resolves directory imports to index files, and `.js` or `.jsx` specifiers to their TypeScript sources
 - Supports path aliases from tsconfig.json and jsconfig.json
 
 ## Installation
@@ -122,7 +122,7 @@ If a client module exports a named `Button`, `import * as UI from './ui'` lets t
 
 ## Path Aliases
 
-The tool looks for the nearest ancestor configuration, checking `tsconfig.json`, `jsconfig.json`, and `tsconfig.base.json` in that order within each directory. It accepts JSON comments and trailing commas. Aliases use `baseUrl`, or the configuration's directory when `baseUrl` is omitted. Exact aliases win over wildcard aliases; the longest matching wildcard prefix wins, with alphabetical order breaking ties. Targets for a matching alias are tried in the order listed, and the first resolved file wins.
+The tool looks for the nearest ancestor configuration, checking `tsconfig.json`, `jsconfig.json`, and `tsconfig.base.json` in that order within each directory. It accepts JSON comments and trailing commas. Aliases use `baseUrl`, or the configuration's directory when `baseUrl` is omitted. Exact aliases win over wildcard aliases; the longest matching wildcard prefix wins, with alphabetical order breaking ties. An explicit `baseUrl` also resolves bare specifiers that match no alias. Targets for a matching alias are tried in the order listed, and the first resolved file wins.
 
 Example configuration:
 
@@ -156,7 +156,7 @@ may be missed or reported imprecisely.
 
 ## Skipped Directories
 
-The following directories are automatically ignored during scans:
+The following directories are ignored during scans, unless one is the `-path` argument itself:
 
 - node_modules
 - .git

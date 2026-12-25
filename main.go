@@ -70,11 +70,18 @@ type scanState struct {
 }
 
 func (s *scanState) walk(root string) error {
+	// filepath.Walk does not follow a symlinked root without a trailing separator.
+	if info, err := os.Stat(root); err == nil && info.IsDir() {
+		root = directoryPath(root)
+	}
 	return filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
 		if info.IsDir() {
+			if path == root {
+				return nil
+			}
 			switch info.Name() {
 			case "node_modules", ".git", "dist", "build":
 				return filepath.SkipDir

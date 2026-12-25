@@ -280,3 +280,81 @@ func TestCLIStatuses(t *testing.T) {
 		})
 	}
 }
+
+func TestModuleResolutionFindings(t *testing.T) {
+	const client = "'use client';\n"
+	for _, tt := range []struct {
+		name   string
+		files  map[string]string
+		source string
+		want   bool
+	}{
+		{name: "alias beside array extends", source: "@/b", want: true, files: map[string]string{
+			"tsconfig.json": `{"extends":["./a.json","./b.json"],"compilerOptions":{"paths":{"@/*":["./*"]}}}`, "b.tsx": client,
+		}},
+		{name: "baseUrl without paths", source: "ui/b", want: true, files: map[string]string{
+			"tsconfig.json": `{"compilerOptions":{"baseUrl":"src"}}`, "src/ui/b.tsx": client,
+		}},
+		{name: "matched alias does not fall back to baseUrl", source: "ui/b", files: map[string]string{
+			"tsconfig.json": `{"compilerOptions":{"baseUrl":".","paths":{"ui/*":["missing/*"]}}}`, "ui/b.tsx": client,
+		}},
+		{name: "bare specifier without baseUrl", source: "ui/b", files: map[string]string{
+			"tsconfig.json": `{"compilerOptions":{"paths":{"@/*":["./*"]}}}`, "ui/b.tsx": client,
+		}},
+		{name: "dot is a directory", source: "..", want: true, files: map[string]string{
+			"index.tsx": client, "../root.tsx": "",
+		}},
+		{name: "trailing slash is a directory", source: "../ui/", want: true, files: map[string]string{
+			"ui.tsx": "", "ui/index.tsx": client,
+		}},
+		{name: "trailing slash ignores a file", source: "../ui/", files: map[string]string{"ui.tsx": client}},
+		{name: "file wins without trailing slash", source: "../ui", files: map[string]string{
+			"ui.tsx": "", "ui/index.tsx": client,
+		}},
+		{name: "alias trailing slash is a directory", source: "@/ui/", want: true, files: map[string]string{
+			"tsconfig.json": `{"compilerOptions":{"paths":{"@/*":["./*"]}}}`, "ui.tsx": "", "ui/index.tsx": client,
+		}},
+		{name: "js specifier for tsx", source: "../b.js", want: true, files: map[string]string{"b.tsx": client}},
+		{name: "jsx specifier for tsx", source: "../b.jsx", want: true, files: map[string]string{"b.tsx": client}},
+		{name: "existing js file wins", source: "../b.js", files: map[string]string{"b.js": "", "b.tsx": client}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "root")
+			for name, content := range tt.files {
+				writeFixture(t, root, name, content)
+			}
+			page := writeFixture(t, root, "app/page.tsx", "import B from '"+tt.source+"';\n<B />")
+			want := ""
+			if tt.want {
+				want = page + ":2:<B />\n"
+			}
+			var stdout, stderr bytes.Buffer
+			if code := run([]string{"-v", "-path", page}, &stdout, &stderr); code != 0 || stderr.Len() != 0 {
+				t.Fatalf("status = %d, stderr = %q", code, stderr.String())
+			}
+			if stdout.String() != want {
+				t.Fatalf("stdout = %q, want %q", stdout.String(), want)
+			}
+		})
+	}
+}
+
+func TestExplicitRootIsScanned(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"build", "build/dist"} {
+		writeFixture(t, dir, name+"/client.tsx", "'use client';")
+		writeFixture(t, dir, name+"/page.tsx", "import B from './client';\n<B />")
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink("build", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for _, root := range []string{filepath.Join(dir, "build"), link} {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-fail-on-findings", "-path", root}, &stdout, &stderr)
+		want := filepath.Join(root, "page.tsx") + ":2:<B />\n"
+		if code != 1 || stderr.Len() != 0 || stdout.String() != want {
+			t.Fatalf("status = %d, stdout = %q, want %q; stderr = %q", code, stdout.String(), want, stderr.String())
+		}
+	}
+}

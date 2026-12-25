@@ -21,12 +21,15 @@ type TSConfig struct {
 		BaseURL string              `json:"baseUrl"`
 		Paths   map[string][]string `json:"paths"`
 	} `json:"compilerOptions"`
-	Extends string `json:"extends"`
 }
 
 func resolveImportPath(baseDir, source string, aliases []PathAlias, config *Config) []string {
 	if source == "." || source == ".." || strings.HasPrefix(source, "./") || strings.HasPrefix(source, "../") {
-		return expandPath(filepath.Join(baseDir, filepath.FromSlash(source)), config)
+		path := filepath.Join(baseDir, filepath.FromSlash(source))
+		if last := source[strings.LastIndex(source, "/")+1:]; last == "" || last == "." || last == ".." {
+			path = directoryPath(path)
+		}
+		return expandPath(path, config)
 	}
 
 	var pattern, capture string
@@ -60,14 +63,36 @@ func resolveImportPath(baseDir, source string, aliases []PathAlias, config *Conf
 	return nil
 }
 
-func expandPath(basePath string, config *Config) []string {
-	if fileExists(basePath) {
-		return []string{basePath}
+// directoryPath marks a path as naming a directory, never a file.
+func directoryPath(path string) string {
+	if os.IsPathSeparator(path[len(path)-1]) {
+		return path
 	}
+	return path + string(filepath.Separator)
+}
 
-	for _, ext := range config.SearchExtensions {
-		if path := basePath + ext; fileExists(path) {
-			return []string{path}
+// sourceExtensions maps an output extension in an import specifier to the
+// TypeScript extensions that can produce it.
+var sourceExtensions = map[string][]string{
+	".js":  {".ts", ".tsx"},
+	".jsx": {".tsx", ".ts"},
+}
+
+func expandPath(basePath string, config *Config) []string {
+	if !os.IsPathSeparator(basePath[len(basePath)-1]) {
+		if fileExists(basePath) {
+			return []string{basePath}
+		}
+		for _, ext := range config.SearchExtensions {
+			if path := basePath + ext; fileExists(path) {
+				return []string{path}
+			}
+		}
+		outputExt := filepath.Ext(basePath)
+		for _, ext := range sourceExtensions[outputExt] {
+			if path := strings.TrimSuffix(basePath, outputExt) + ext; fileExists(path) {
+				return []string{path}
+			}
 		}
 	}
 
@@ -166,6 +191,10 @@ func parseAliases(configPath string) ([]PathAlias, error) {
 			}
 			aliases = append(aliases, PathAlias{Alias: pattern, Target: path})
 		}
+	}
+	// An explicit baseUrl also resolves bare specifiers that match no pattern.
+	if _, ok := options.Paths["*"]; options.BaseURL != "" && !ok {
+		aliases = append(aliases, PathAlias{Alias: "*", Target: filepath.Join(baseURL, "*")})
 	}
 	return aliases, nil
 }
