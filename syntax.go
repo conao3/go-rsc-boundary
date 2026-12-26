@@ -50,6 +50,10 @@ func lex(source string) []token {
 			}
 			continue
 		case strings.HasPrefix(source[pos:], "//"):
+			if jsxURL(tokens, pos) {
+				pos += 2
+				continue
+			}
 			pos = lineEnd(source, pos)
 			continue
 		case strings.HasPrefix(source[pos:], "/*"):
@@ -72,6 +76,8 @@ func lex(source string) []token {
 			} else {
 				pos += size
 			}
+		case ch == '/' && canStartRegexp(tokens):
+			pos = regexpEnd(source, pos)
 		case isIdentifierStart(ch):
 			kind = identifier
 			pos += size
@@ -89,6 +95,63 @@ func lex(source string) []token {
 		line += strings.Count(source[start:pos], "\n")
 	}
 	return tokens
+}
+
+// A scheme followed by :// in JSX text is not a JavaScript comment.
+func jsxURL(tokens []token, pos int) bool {
+	n := len(tokens)
+	if n < 3 || tokens[n-1].text != ":" || tokens[n-1].end != pos ||
+		tokens[n-2].kind != identifier || tokens[n-2].end != pos-1 {
+		return false
+	}
+	for i := n - 3; i >= 0; i-- {
+		switch tokens[i].text {
+		case ">":
+			return true
+		case "<", "{", ";", "?":
+			return false
+		}
+	}
+	return false
+}
+
+// Only accept a regexp where an expression can begin, avoiding division
+// and the slash in a JSX closing tag.
+func canStartRegexp(tokens []token) bool {
+	n := len(tokens)
+	if n == 0 {
+		return true
+	}
+	switch tokens[n-1].text {
+	case "=", "(", "[", "{", ",", ":", ";", "!", "?", "&", "|", "return", "throw", "case":
+		return true
+	case ">":
+		return n >= 2 && tokens[n-2].text == "=" && tokens[n-2].end == tokens[n-1].start
+	}
+	return false
+}
+
+func regexpEnd(source string, start int) int {
+	inClass := false
+	for i := start + 1; i < len(source); i++ {
+		switch source[i] {
+		case '\r', '\n':
+			return start + 1
+		case '\\':
+			if i+1 < len(source) && source[i+1] != '\r' && source[i+1] != '\n' {
+				i++
+			}
+		case '[':
+			inClass = true
+		case ']':
+			inClass = false
+		case '/':
+			if !inClass {
+				return i + 1
+			}
+		}
+	}
+	return start + 1
 }
 
 func lineEnd(source string, start int) int {

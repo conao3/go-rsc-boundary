@@ -117,6 +117,14 @@ func isSupportedFile(path string, extensions []string) bool {
 }
 
 func (s *scanState) scanFile(filePath, source string) error {
+	if !strings.Contains(source, "import") {
+		return nil
+	}
+	// Keep token positions and displayed lines on the same newline convention.
+	if strings.Contains(source, "\r") {
+		source = strings.ReplaceAll(source, "\r\n", "\n")
+		source = strings.ReplaceAll(source, "\r", "\n")
+	}
 	tokens := lex(source)
 	imports := importsFromTokens(tokens)
 	if len(imports) == 0 {
@@ -169,7 +177,7 @@ func (s *scanState) scanFile(filePath, source string) error {
 		if tag == "" || !(components[tag] || namespace != "" && components[namespace+".*"]) {
 			continue
 		}
-		line := strings.TrimSuffix(lines[tok.line-1], "\r")
+		line := lines[tok.line-1]
 		if _, err := fmt.Fprintf(s.stdout, "%s:%d:%s\n", filePath, tok.line, line); err != nil {
 			return fmt.Errorf("write findings: %w", err)
 		}

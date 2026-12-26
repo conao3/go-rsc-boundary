@@ -188,6 +188,9 @@ func parseAliases(configPath string) ([]PathAlias, error) {
 			path := filepath.FromSlash(target)
 			if !filepath.IsAbs(path) {
 				path = filepath.Join(baseURL, path)
+				if os.IsPathSeparator(target[len(target)-1]) {
+					path = directoryPath(path)
+				}
 			}
 			aliases = append(aliases, PathAlias{Alias: pattern, Target: path})
 		}

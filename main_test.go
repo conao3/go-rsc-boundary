@@ -248,6 +248,33 @@ func TestCLIImportsAndFindings(t *testing.T) {
 	}
 }
 
+func TestScannerLiteralsAndLines(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, dir, "B.tsx", "'use client';")
+	for _, tt := range []struct {
+		body string
+		want bool
+	}{
+		{"const re = /<B>/;", false},
+		{"const re = /[/]<B>\\//g;", false},
+		{"const x = a / b; <div></div>; <B />", true},
+		{"const el = <div>https://example.org <B /></div>;", true},
+		{"const el = <div>{x ? y :// <B />\rnull}</div>;", false},
+		{"<><B /><B /></>", true},
+	} {
+		page := writeFixture(t, dir, "page.tsx", "import B from './B';\r"+tt.body)
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-fail-on-findings", "-path", page}, &stdout, &stderr)
+		want, status := "", 0
+		if tt.want {
+			want, status = page+":2:"+tt.body+"\n", 1
+		}
+		if code != status || stdout.String() != want || stderr.Len() != 0 {
+			t.Errorf("%q: status %d, stdout %q, stderr %q, want status %d and %q", tt.body, code, stdout.String(), stderr.String(), status, want)
+		}
+	}
+}
+
 type failedWriter struct{}
 
 func (failedWriter) Write([]byte) (int, error) { return 0, errors.New("output unavailable") }
@@ -313,6 +340,9 @@ func TestModuleResolutionFindings(t *testing.T) {
 		}},
 		{name: "alias trailing slash is a directory", source: "@/ui/", want: true, files: map[string]string{
 			"tsconfig.json": `{"compilerOptions":{"paths":{"@/*":["./*"]}}}`, "ui.tsx": "", "ui/index.tsx": client,
+		}},
+		{name: "literal directory alias", source: "box", want: true, files: map[string]string{
+			"tsconfig.json": `{"compilerOptions":{"paths":{"box":["./ui/"]}}}`, "ui.tsx": "", "ui/index.tsx": client,
 		}},
 		{name: "js specifier for tsx", source: "../b.js", want: true, files: map[string]string{"b.tsx": client}},
 		{name: "jsx specifier for tsx", source: "../b.jsx", want: true, files: map[string]string{"b.tsx": client}},
