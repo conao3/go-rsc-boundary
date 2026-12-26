@@ -1,0 +1,21 @@
+{
+  "base": "ede42fda83457670a7b2ecd58058f5323a12d765",
+  "environment": "Codex Cloud VM, go1.27.3 linux/amd64, isolated empty GOCACHE on run 1, reused thereafter",
+  "command": "go test -count=1 ./...",
+  "wall_ns": [
+    9670415814,
+    416417920,
+    251793808,
+    255531083,
+    315763664,
+    290505478,
+    274860763,
+    288507043,
+    324391341,
+    315497153
+  ],
+  "warm_median_ns": 290505478,
+  "passes": 10,
+  "failures": 0,
+  "observed_flakes": 0
+}

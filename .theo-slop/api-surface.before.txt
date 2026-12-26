@@ -1,0 +1,38 @@
+CLI flags
+Usage of go-rsc-boundary:
+  -fail-on-findings
+        exit with status 1 when matches are found
+  -path string
+        path to scan (default ".")
+  -v	verbose output
+Exit codes: 0 success/help, 1 scan/output error or findings with -fail-on-findings, 2 invalid flags
+Output: path:line:content once per matching line
+Exported declarations (package main)
+
+
+TYPES
+
+type Config struct {
+	Directives       []string
+	SearchExtensions []string
+	MaxReadBytes     int64
+}
+
+func DefaultConfig() *Config
+
+type ImportInfo struct {
+	Source     string
+	Specifiers []string
+}
+
+type PathAlias struct {
+	Alias  string
+	Target string
+}
+
+type TSConfig struct {
+	CompilerOptions struct {
+		BaseURL string              `json:"baseUrl"`
+		Paths   map[string][]string `json:"paths"`
+	} `json:"compilerOptions"`
+}
